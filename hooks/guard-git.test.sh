@@ -1003,6 +1003,7 @@ printf '../..\n' > "$tmp/own/.git/worktrees/wt/commondir"
 printf 'ref: refs/heads/wt\n' > "$tmp/own/.git/worktrees/wt/HEAD"
 printf '## Summary\n\nFaster parser.\n' > "$tmp/own/pr-bare.md"
 printf '## Summary\n\nFaster parser.\n\n%s' "$filled" > "$tmp/own/pr-filled.md"
+mkdir -p "$tmp/own/sub"
 own=$(cygpath -w "$tmp/own")
 other=$(cygpath -w "$tmp/other")
 cc() {  # expected, skill folder (cfg-on or cfg-off), tool, command[, cwd]
@@ -1102,6 +1103,16 @@ cc_says '## Closing check' 'gh pr create --fill'
 cc_says '1. Questions to the owner' 'gh pr create --fill'
 cc_says '8. Other sessions' 'gh pr create --fill'
 cc_says 'closing-check skill' 'gh pr create --fill'
+# A body file the hook cannot open is named, not reported as a missing heading; the verdict stays
+cc_says 'cannot read the body file $D/pr.md' 'gh pr create --title t --body-file "$D/pr.md"'
+cc_says 'cannot read the body file missing.md' 'gh pr create -t t -F missing.md'
+cc_says 'cannot read the body file missing.md' 'gh pr create -t t --body-file=missing.md'
+cc_says 'cannot read the body file missing.md' 'gh pr create -t t -Fmissing.md'
+cc_says 'needs a filled closing check in its body' 'gh pr create --title t --body-file - <<< "x"'
+cc_says 'needs a filled closing check in its body' 'gh pr create --title t --body-file pr-bare.md'
+cc 2 cfg-on Bash 'gh pr create --title t --body-file missing.md'
+cc 0 cfg-on Bash "gh pr create --title t --body \"$filled\" --body-file missing.md"
+cc 0 cfg-on Bash 'cd sub && gh pr create --title t --body-file ../pr-filled.md'
 
 # The same stop for the GitHub MCP tools, whose input names the owner
 mcp() {  # expected, skill folder, tool, tool_input as JSON[, stdout pattern]

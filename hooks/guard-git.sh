@@ -74,7 +74,8 @@
 #   remote gh opens the pull request on, read from the repository's git config (the one marked
 #   `gh-resolved = base`, else upstream, a fork's parent, else origin; a worktree's config through
 #   its commondir)): `gh pr create` (its body in every form above, --body="..." too,
-#   --fill and --web refused, as they carry none), `gh api` creating one (POST to
+#   --fill and --web refused, as they carry none; a body file the hook cannot open, such as a
+#   path with a variable it reads as written, is named in the refusal), `gh api` creating one (POST to
 #   repos/<owner>/<repo>/pulls, GraphQL createPullRequest, which counts as own) and the MCP tool
 #   create_pull_request. Filled: a line `## Closing check`, then the parts 1. to 8. in order up
 #   to the next `## ` heading, each with at least one item `- [<state>] <text>` (done, open with
@@ -362,10 +363,12 @@ segment_text() {
     REPLY="${words[*]}$nl${heredocs[*]}$nl$stdin"
 }
 
-# REPLY: the text plus the content of each existing file in $2..., resolved against directory $1
+# REPLY: the text plus the content of each existing file in $2..., resolved against directory $1;
+# UNREAD: the files as written that are no file there (a variable or ~ in the path stays as it is)
 with_files() {
     local text=$REPLY dir=$1 f content
     shift
+    UNREAD=()
     for f in "$@"; do
         [[ -z $f || $f == - ]] && continue
         resolve_path "$dir" "$f"
@@ -373,6 +376,8 @@ with_files() {
             content=
             IFS= read -r -d '' content < "$REPLY"
             text+=$nl$content
+        else
+            UNREAD+=("$f")
         fi
     done
     REPLY=$text
@@ -755,13 +760,18 @@ CC_SKELETON="## Closing check
 7. Leftovers
 8. Other sessions"
 
+# $1 the defect; $2 the body files the hook could not open, when there are any: a path the hook
+# reads as written then gets the blame instead of the missing section
 closing_check_refused() {
-    block "this pull request needs a filled closing check in its body: $1. Run the closing-check skill first and put its list into the body (best with --body-file) as this section, every part with at least one item \`- [<state>] <text>\` (done, open with owner, issue #<n>, limitation, dropped) or \`- [nothing] checked by <what>\`:$nl$nl$CC_SKELETON"
+    local what="this pull request needs a filled closing check in its body: $1"
+    [[ -n $2 ]] && what="cannot read the body file $2 (a variable or ~ in the path is not expanded here, and a relative path is read from the folder the command runs in), so this pull request shows no filled closing check ($1). Pass the file with a literal path"
+    block "$what. Run the closing-check skill first and put its list into the body (best with --body-file) as this section, every part with at least one item \`- [<state>] <text>\` (done, open with owner, issue #<n>, limitation, dropped) or \`- [nothing] checked by <what>\`:$nl$nl$CC_SKELETON"
 }
 
 # Refuses a pull request in one of the user's own repositories whose text $2 holds no filled
 # section, once the skill is installed and gh names the user. $1 is the repository's owner, empty
-# for the one the command runs in, @own for a call that names none (GraphQL).
+# for the one the command runs in, @own for a call that names none (GraphQL); $3 the body files
+# that could not be read, for the reason only.
 closing_check_gate() {
     closing_check_on || return 0
     gh_login || return 0
@@ -771,7 +781,7 @@ closing_check_gate() {
         owner=$REPLY
     fi
     [[ $owner == @own || ${owner,,} == "${login,,}" ]] || return 0
-    closing_check_form "$2" || closing_check_refused "$REPLY"
+    closing_check_form "$2" || closing_check_refused "$REPLY" "$3"
 }
 
 # Refuses the merge of a pull request in one of the user's own repositories whose body holds no
@@ -1135,6 +1145,8 @@ check_gh() {
         pr | issue | release)
             segment_text
             with_files "$CS_CWD" "${files[@]}"
+            local unread= f
+            for f in "${UNREAD[@]}"; do unread+=${unread:+, }$f; done
             attributes_ai "$REPLY" && block "$attribution_reason"
             if [[ $area == pr && $verb == create ]]; then
                 # A body glued to its option (--body="...", -b"...") starts its own line here
@@ -1147,7 +1159,7 @@ check_gh() {
                     esac
                 done
                 [[ -n $repo ]] && { repo_flag_owner "$repo"; owner=$REPLY; }
-                closing_check_gate "$owner" "$text"
+                closing_check_gate "$owner" "$text" "$unread"
             fi
             if [[ $area == pr && $verb == merge ]]; then
                 [[ -n $repo ]] && { repo_flag_owner "$repo"; owner=$REPLY; }
