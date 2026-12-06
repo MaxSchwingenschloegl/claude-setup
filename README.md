@@ -153,6 +153,10 @@ Run the dry run first and read it. The installer takes over what you had:
   If every removed line comes back elsewhere (give or take a trailing comma),
   `git checkout -- settings.json` restores the committed file; if a value changed (a plugin
   switched on or off), commit it.
+- **`/model` and `/config` write into your shared `settings.json`,** so a model picked for one
+  session becomes the default of every account and, once committed, of every machine. For one
+  session start `claude --model <id>` instead; `scripts\check-setup.ps1` points out such a
+  change.
 
 ## Choose your configuration
 

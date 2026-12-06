@@ -6,8 +6,8 @@
     - Links: the hub's and every account's links point where install.ps1 puts them.
     - Repositories: this repo, the configuration and the marketplaces it names are on their
       default branch, neither behind nor ahead of origin, and hold no uncommitted changes
-      (Claude Code writes settings.json itself on /config and plugin switches, so those changes
-      land in the configuration unseen).
+      (Claude Code writes settings.json itself on /config, /model and plugin switches, so those
+      changes land in the configuration unseen; a changed model line gets a note of its own).
     - Plugins: every enabled plugin is installed and has a matching scan in vetting.json, and
       nothing is installed for all projects without being enabled. Also listed, for information:
       the plugins enabled, and those installed for single project folders, with folders that
@@ -126,6 +126,15 @@ foreach ($repo in @(@($L.Root, $L.Config) + $L.Marketplaces | Select-Object -Uni
     if ($dirty.Count) {
         $shown = ($dirty | Select-Object -First 10 | ForEach-Object { $_.Trim() }) -join '; '
         Report "${name}: $($dirty.Count) uncommitted change(s): $shown$(if ($dirty.Count -gt 10) { '; ...' })"
+        # /model writes the model into this one settings.json, which every account reads
+        if ($repo -eq $L.Config -and ($dirty -match '^.. settings\.json$')) {
+            # against HEAD, so a change already staged counts too
+            $model = @(Invoke-Git $repo diff HEAD -U0 -- settings.json | Where-Object { $_ -match '^[+-]\s*"model"\s*:' } |
+                       ForEach-Object { $_.Trim() })
+            if ($model.Count) {
+                Note "  settings.json changes the model ($($model -join '; ')): a model picked with /model applies to every account and, once committed, to every machine. For one session start claude --model <id>; to keep your default, look at the rest of git -C $repo diff HEAD settings.json and undo the model line."
+            }
+        }
     }
     if ($findings -eq $before) { Note "${name}: on $default, level with origin/$default, nothing uncommitted." }
 }
