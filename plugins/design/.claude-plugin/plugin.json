@@ -1,0 +1,8 @@
+{
+  "name": "design",
+  "version": "1.0.0",
+  "description": "Interface design rules: grouping and spacing, typography, surfaces and icons. Vendored from jakubkrehel/skills (MIT), see VENDORED.md.",
+  "author": {
+    "name": "MaxSchwingenschloegl"
+  }
+}

@@ -23,6 +23,11 @@
       "description": "Marketing for clients: campaigns, ads, email, sales, pricing, launches, retention and social"
     },
     {
+      "name": "design",
+      "source": "./plugins/design",
+      "description": "Interface design rules: grouping and spacing, typography, surfaces and icons; they defer to a project's own tokens and conventions"
+    },
+    {
       "name": "rust-lsp",
       "source": "./plugins/rust-lsp",
       "description": "rust-analyzer with its own target directory, so it never competes with your builds"

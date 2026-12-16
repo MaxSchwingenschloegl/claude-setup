@@ -285,6 +285,7 @@ context in every session of every project. This repo is a plugin marketplace nam
 | `dev`    | codebase architecture: deepening opportunities, module design, domain model and ADRs |
 | `web`    | websites: SEO, AI search, structured data, analytics, copy, conversion |
 | `growth` | marketing for clients: campaigns, ads, email, sales, pricing, social |
+| `design` | interface design rules for grouping and spacing, for type, and for surfaces and icons; they defer to a project's own design tokens and conventions |
 | `rust-lsp` | Rust code intelligence: rust-analyzer checking into `target/rust-analyzer`, so it never waits on or blocks your builds (needs `rustup component add rust-analyzer`) |
 | `csharp-solution-lsp` | C# code intelligence for a repository with worktrees or several solutions: csharp-ls loads the solution named in `.claude/csharp-ls-solution`, else the only `.sln`/`.slnx` in the project root, instead of one picked at random (needs `csharp-ls`); switch the global `csharp-lsp` off in that project |
 

@@ -106,6 +106,22 @@ Not taken: `grill-with-docs` (its ADR and glossary files clash with each repo's 
 `tdd` (superpowers has it), and `find-skills` from vercel-labs/skills (it installs skills without
 the skillspector scan).
 
+## design
+
+From [jakubkrehel/skills](https://github.com/jakubkrehel/skills), MIT licensed (see `LICENSE` in
+the plugin), copied unchanged at commit `db4bc36c5ad3689c880b638a9d97aefee2ce25d4`, scanned with
+skillspector 2.12.0 (`claude_cli`) on 2026-12-15, every report's semantic analysis completed:
+
+| Skill | Score | Findings |
+|---|---|---|
+| better-layout | 0 | none |
+| better-typography | 0 | none; four ledger notes read a value such as `1.1` or `24px` as a missing path (`SKILL.md:46`, `48`, `52`, `137`) |
+| better-ui | 0 | none; two ledger notes of the same kind (`SKILL.md:12`, `46`: `1.5px`, `2px`, `icons.md`'s own link) |
+
+Upstream has moved since this commit. A newer version is taken in only after a new scan (see
+*Updating*). Each upstream skill folder carries its own copy of the licence, identical in all
+three; the plugin keeps one, as `web` and `growth` do.
+
 ## rust-lsp
 
 Written here, not vendored: a plugin.json that declares rust-analyzer as a language server for
