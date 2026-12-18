@@ -45,3 +45,6 @@ require AI attribution: then follow them and tell me that you did.
   edits inside it out of the commit.
 - Never `--no-verify`, never rewrite or amend commits that were pushed; add a new commit instead.
   When a hook refuses, fix the cause or tell me. Never route around it.
+- Never `git clean` with `-x` or `-X`, in any spelling (`-fdx`, `-xdf`, `-ffdx`): ignored files are
+  where secrets and private data live (`.env`, a project's `local/`), and nothing brings them
+  back. Untracked files are removed one by one by name, after a look at `git clean -n`.

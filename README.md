@@ -167,9 +167,9 @@ Run the dry run first and read it. The installer takes over what you had:
 | Transcripts kept 90 days (default 30) | yes | yes |
 | Deny rules for secret files | yes | yes |
 | Commit secret scan (`block-commit-secrets.sh`) | yes | yes |
-| Git guard: AI attribution, bulk staging, `--no-verify`, force pushes, commits on main, a pull request or merge in your own repositories without a filled closing check; a question before a push to main or a merge (`guard-git.sh`) | yes | – |
+| Git guard: AI attribution, bulk staging, `--no-verify`, `git clean -x`, force pushes, commits on main, a pull request or merge in your own repositories without a filled closing check; a question before a push to main or a merge (`guard-git.sh`) | yes | – |
 | `CLAUDE.md`: evidence before success claims, numbers from executed code, a closing check before handovers, pull requests and expensive runs, one heavy run at a time, language, skill vetting | yes | a header only |
-| `rules/git.md`: branch first, approval before outward actions, stage by path, no `--no-verify`, no Claude attribution | yes | – |
+| `rules/git.md`: branch first, approval before outward actions, stage by path, no `--no-verify`, no `git clean -x`, no Claude attribution | yes | – |
 | No Claude attribution in commits and pull requests (`attribution`) | yes | – |
 | Plugins: feature-dev, code-review, claude-md-management, frontend-design (skillspector 0 to 13, `plugins/VENDORED.md`) | yes | – |
 | Global skills `grilling` and `grill-me` (an interview that stress-tests a plan) and `closing-check` (a fixed list of what a piece of work left open, checked by a second reader) | yes | – |
@@ -424,9 +424,10 @@ newer Roslyn. `install.ps1` checks the plugin's start script, not the `csharp-ls
   commit whose message and author a commit takes over (`git commit -C`, `-c`, `--reuse-message`,
   `--fixup`, `--squash`); bulk staging (`git add -A`, `.`, `:/`, `-u`, the repository root, an
   exclude-only pathspec, `git commit -a`); skipped git hooks (`--no-verify`, `git commit -n`,
-  setting `core.hooksPath`); force pushes in every form (`--force`, `-fu`, `--force-with-lease`,
-  `+branch`, `--mirror`, deleting main, a long option also in any prefix git takes for it, such as
-  `--force-w`), deleting a repository (`gh repo delete`, `gh api -X DELETE repos/...`, the GitHub
+  setting `core.hooksPath`); `git clean` with `-x` or `-X` (also `-fdx`), which deletes ignored
+  files such as `.env` with the rest, unless it is a dry run; force pushes in every form
+  (`--force`, `-fu`, `--force-with-lease`, `+branch`, `--mirror`, deleting main, a long option
+  also in any prefix git takes for it, such as `--force-w`), deleting a repository (`gh repo delete`, `gh api -X DELETE repos/...`, the GitHub
   MCP tool `delete_repository`), which you do yourself, and a pull request updated by rebase,
   which rewrites its pushed branch on GitHub (`gh pr update-branch --rebase`, the GraphQL
   `updatePullRequestBranch` with `REBASE`); and a commit on main: `commit`, `cherry-pick`,

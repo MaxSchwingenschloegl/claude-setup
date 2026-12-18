@@ -41,6 +41,10 @@
 #   --config-env, a GIT_CONFIG_KEY_n / GIT_CONFIG_PARAMETERS prefix, `git config core.hooksPath
 #   <value>`, --unset, --add, --replace-all, `git config set|unset`, --remove-section core.
 #   Reading it (`git config core.hooksPath`, --get) stays allowed.
+# - Deleting ignored files: `git clean` with -x or -X (also inside a group of short flags such as
+#   -fdx), which takes secrets and private data with it (.env files, local/ folders). A dry run
+#   (-n, --dry-run, unless a --no-dry-run after it undoes it) stays allowed, and so does an x that
+#   is the value of -e/--exclude or a path after --.
 # - Rewriting the remote: `git push` with --force, -f (also in -fu), --force-with-lease[=...],
 #   --mirror, a +refspec, or deleting main (`:main`, `+:main`, --delete/-d main; it gets its own
 #   reason, as the merge path does not apply there); each long option of git push also in any
@@ -1095,6 +1099,30 @@ check_git() {
             segment_text
             with_files "$GIT_DIR_AT" "${files[@]}"
             attributes_ai "$REPLY" && block "$attribution_reason" ;;
+        clean)
+            # -x and -X delete ignored files; a dry run (-n, --dry-run and its prefixes down to --d)
+            # only lists them, and the last of it and --no-dry-run counts, as in git. -e and
+            # --exclude take a value, so an x there is a pattern, not the flag
+            local k dry=0 ignored=
+            for ((i = 0; i < ${#args[@]}; i++)); do
+                a=${args[i]}
+                case $a in
+                    --) break ;;
+                    --d | --dr | --dry | --dry- | --dry-r | --dry-ru | --dry-run) dry=1 ;;
+                    --no-d | --no-dr | --no-dry | --no-dry- | --no-dry-r | --no-dry-ru | --no-dry-run) dry=0 ;;
+                    --e | --ex | --exc | --excl | --exclu | --exclud | --exclude) ((i++)) ;;
+                    --*) ;;
+                    -?*)
+                        for ((k = 1; k < ${#a}; k++)); do
+                            case ${a:k:1} in
+                                n) dry=1 ;;
+                                x | X) ignored=$a ;;
+                                e) ((k == ${#a} - 1)) && ((i++)); break ;;
+                            esac
+                        done ;;
+                esac
+            done
+            [[ -n $ignored ]] && ((!dry)) && block "\`git clean $ignored\` deletes ignored files too, and those hold secrets and private data (.env files, local/ folders) that nothing brings back. Look at \`git clean -n\`, then remove untracked files one by one by name; ignored files only on the user's word." ;;
         push) check_push ;;
         config)
             mode=
