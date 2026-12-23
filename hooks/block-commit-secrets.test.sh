@@ -5,6 +5,8 @@
 # gitleaks) would find. As in the other tests the halves mirror each other: the same secret once
 # where the commit takes it and once where it does not.
 
+# Outside Git Bash a path has one spelling only
+command -v cygpath > /dev/null || cygpath() { printf '%s\n' "${!#}"; }
 hook="$(dirname "$0")/block-commit-secrets.sh"
 fail=0
 run=0

@@ -17,6 +17,8 @@
 # (OneDrive, SharePoint libraries synced through it, Dropbox, Google Drive, iCloud), and the
 # registry lists them under SyncRootManager; it is read only for a command that is recursive. On
 # macOS the File Provider folders live under ~/Library/CloudStorage and ~/Library/Mobile Documents.
+# On Linux the Windows side of WSL counts too: /mnt, a drive in it, its Users folder and every
+# profile there, and the synced folders Windows has registered, asked through reg.exe.
 # As a fallback where neither applies: folders named OneDrive* or SharePoint*, the folders the
 # OneDrive* variables name, and any folder whose name contains a text listed in
 # PROFILE_SEARCH_GUARD_EXTRA (';'-separated).
@@ -30,7 +32,8 @@
 # and $( ), behind bash/sh -c, cmd /c and powershell -c, in find -exec, and in the here-document a
 # shell reads (bash <<'EOF'); the text of any other here-document or a quoted message is not a
 # command. cd, pushd/popd and Set-Location before it set the folder a relative path starts from.
-# Not covered: a path built at run time (a variable other than HOME/USERPROFILE, eval), $( ) inside
+# Not covered: a link or junction to a guarded folder, as only the text of a path is compared, braces
+# (/mnt/{c,d}), a path built at run time (a variable other than HOME/USERPROFILE, eval), $( ) inside
 # double quotes, a script piped into a shell (cat <<'EOF' | bash), a cd inside a subshell, which
 # is taken to last, findstr /s and where /r, a script or alias that searches by itself, and
 # non-recursive reads, which open one file at a time.
@@ -85,7 +88,6 @@ norm() {
     done
     p=${p//\\//}
     if [[ $p =~ ^([A-Za-z]):(/.*)?$ ]]; then p=/${BASH_REMATCH[1]}${BASH_REMATCH[2]}; fi
-    if [[ $p =~ ^/(cygdrive|mnt)/([A-Za-z])(/.*)?$ ]]; then p=/${BASH_REMATCH[2]}${BASH_REMATCH[3]}; fi
     [[ $p == /* ]] || p=$cwd/$p
     local IFS=/
     for part in $p; do
@@ -96,6 +98,8 @@ norm() {
         esac
     done
     out=${out:-/}
+    # Last, so that /mnt is recognised however the path got there
+    if [[ $out =~ ^/(cygdrive|mnt)/([A-Za-z])(/.*)?$ ]]; then out=/${BASH_REMATCH[2]}${BASH_REMATCH[3]}; fi
     REPLY=${out,,}
 }
 
@@ -107,6 +111,10 @@ cwd=$REPLY
 norm "$HOME"
 home=$REPLY
 roots=("/" "${home:0:2}" "${home%/*}" "$home")
+# Under WSL the Windows profile is no $HOME: norm turns /mnt/c into /c, so these are the mount
+# point, a drive, its Users folder and any profile in it
+wsl_root='^/(mnt|[a-z](/users(/[^/]+)?)?)$'
+[[ $OSTYPE == linux* ]] || wsl_root='^$'
 clouds=("$home/library/cloudstorage" "$home/library/mobile documents")
 for v in "$OneDrive" "$OneDriveCommercial" "$OneDriveConsumer"; do
     [[ -n $v ]] && { norm "$v"; clouds+=("$REPLY"); }
@@ -135,8 +143,9 @@ load_synced() {
     done < <(
         if [[ -n ${SEARCH_GUARD_REG_OUTPUT:-} ]]; then
             cat -- "$SEARCH_GUARD_REG_OUTPUT"
-        elif command -v reg > /dev/null 2>&1; then
-            MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*' reg query 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\SyncRootManager' /s 2> /dev/null
+        # Under WSL only reg.exe, and by its path where the Windows PATH is not taken over
+        elif reg=$(command -v reg || command -v reg.exe || command -v /mnt/c/Windows/System32/reg.exe); then
+            MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*' "$reg" query 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\SyncRootManager' /s 2> /dev/null
         fi
     )
 }
@@ -150,6 +159,7 @@ guarded() {
     for r in "${roots[@]}"; do
         [[ $n == "$r" ]] && { REPLY="$1 is the profile or above it"; return; }
     done
+    [[ $n =~ $wsl_root ]] && { REPLY="$1 is a Windows profile or above it"; return; }
     for c in "${clouds[@]}"; do
         [[ $n == "$c" || $n == "$c"/* ]] && { REPLY="$1 is in the synced folder $c"; return; }
     done
@@ -170,6 +180,7 @@ guarded() {
             for r in "${roots[@]}"; do
                 [[ ${prefix:-/} == "$r" ]] && { REPLY="$1 globs over the profile or above it"; return; }
             done
+            [[ $prefix =~ $wsl_root ]] && { REPLY="$1 globs over a Windows profile or above it"; return; }
         fi
         [[ $part == onedrive* || $part == sharepoint* ]] && { REPLY="$1 is in a synced folder"; return; }
         for e in "${extras[@]}"; do

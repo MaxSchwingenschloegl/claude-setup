@@ -136,9 +136,11 @@ cs_unescape() {
 }
 
 # REPLY: an absolute path from resolve_path in one spelling, for comparing: C:/X and /c/x both
-# become /c/x, . and .. are resolved, a trailing / goes
+# become /c/x, . and .. are resolved, a trailing / goes. In lower case except on Linux, where
+# /x/App and /x/app are two folders and callers look the path up on disk
 norm_path() {
-    local p=${1,,} out="" part
+    local p=$1 out="" part
+    [[ $OSTYPE == linux* && ! $p =~ ^[A-Za-z]: ]] || p=${p,,}
     if [[ $p =~ ^([a-z]):(/.*)?$ ]]; then p=/${BASH_REMATCH[1]}${BASH_REMATCH[2]}; fi
     local IFS=/ -
     set -f

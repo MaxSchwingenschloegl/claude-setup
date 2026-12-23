@@ -215,7 +215,8 @@ check 0 Bash command 'find "C:\\Users\\tester\\Documents\\GitHub\\proj\\" -name 
 # In double quotes \" is a quote character, so this is a folder Dropbox (Contoso)" next to the root
 check 0 Bash command 'find "/c/Users/tester/Dropbox (Contoso)\"/x" -name a'
 # Unquoted, bash drops these backslashes: C:Userstester is no folder, the profile is not searched
-check 0 Bash command 'find C:\Users\tester\ -name x'
+# (on Linux any name below C:/Users counts as a profile, so there it is blocked, which harms nobody)
+[[ $OSTYPE == linux* ]] || check 0 Bash command 'find C:\Users\tester\ -name x'
 check 0 Bash command $'grep -rn foo \\\nsrc/'
 check 0 Bash command $'find src docs \\\n  -name x'
 check 0 Bash command $'rg -n foo \\\n  src'
@@ -271,6 +272,54 @@ saved=$hook
 hook=$tmp/block-profile-wide-search.sh
 check 2 Bash command 'find . -name x'
 hook=$saved
+
+# Linux: under WSL the Windows drives are mounted at /mnt, with a profile and synced folders of
+# their own, while HOME is the Linux one
+if [[ $OSTYPE == linux* ]]; then
+    windows_home=$HOME
+    export HOME=/home/tester
+    project=/home/tester/GitHub/proj
+    check 2 Bash command 'grep -r x /mnt'
+    check 2 Bash command 'du -sh /mnt/*'
+    check 2 Bash command 'grep -r x /mnt/c'
+    check 2 Bash command 'grep -r x /mnt/c/'
+    check 2 Bash command 'find /mnt/c/Users -name x'
+    check 2 Bash command 'grep -r x /mnt/c/Users/someone'
+    check 2 Bash command 'du -sh /mnt/c/Users/someone/*'
+    check 2 Bash command 'cd /mnt/c/Users/someone && rg x'
+    check 2 Grep path '/mnt/c/Users/someone'
+    check 2 Bash command 'find "/mnt/d/Sync/Team Files" -name x'
+    check 2 Bash command 'find /mnt/d/Sync -name x'
+    check 2 Bash command 'find ~ -name x'
+    # The same places reached in steps or spelled another way
+    check 2 Bash command 'cd /mnt && grep -r x c'
+    check 2 Bash command 'cd /mnt && grep -r x c/Users/someone'
+    check 2 Bash command 'cd /mnt && find "d/Sync/Team Files" -name x'
+    check 2 Bash command 'cd / && find mnt/c/Users/someone -name x'
+    check 2 Bash command 'grep -r x ../../../../mnt/c/Users/someone'
+    check 2 Bash command 'grep -r x /mnt//c/Users/someone'
+    check 2 Bash command 'grep -r x /home/../mnt/./c/Users/someone/'
+    check 2 Grep path 'c/Users/someone' /mnt
+    check 0 Bash command 'cd /mnt/c/Users/someone && rg x Documents/project'
+    check 0 Bash command 'grep -r x /mnt/c/Users/someone/Documents/project'
+    check 0 Bash command 'grep x /mnt/c/Users/someone/file.txt'
+    check 0 Bash command 'find /mnt/d/Sync/Other -name x'
+    check 0 Bash command 'find /mnt/data -name x'
+    check 0 Grep path '/home/tester/GitHub/proj'
+    # The registry is asked through reg.exe
+    tools=$(mktemp -d)
+    printf '#!/bin/sh\ncat "%s"\n' "$reg_output" > "$tools/reg.exe"
+    chmod +x "$tools/reg.exe"
+    unset SEARCH_GUARD_REG_OUTPUT
+    saved_path=$PATH
+    PATH=$tools:$PATH
+    check 2 Bash command 'find "/mnt/d/Sync/Team Files" -name x'
+    PATH=$saved_path
+    rm -r "$tools"
+    export SEARCH_GUARD_REG_OUTPUT=$reg_output
+    export HOME=$windows_home
+    project='C:\Users\tester\Documents\GitHub\proj'
+fi
 
 # Large commands stay well inside the timeout: a hook that times out lets the command run unchecked.
 # The limit catches a return of the old quadratic tokenizer (30 s at 28 KB), with room for a busy

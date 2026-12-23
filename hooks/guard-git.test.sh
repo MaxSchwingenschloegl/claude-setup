@@ -6,6 +6,8 @@
 # line and once just short of it, above all a forbidden command written as text that is no command.
 
 hook="$(dirname "$0")/guard-git.sh"
+# Outside Git Bash a path has one spelling only
+command -v cygpath > /dev/null || cygpath() { printf '%s\n' "${!#}"; }
 fail=0
 run=0
 tmp=$(mktemp -d)
@@ -568,7 +570,23 @@ check 2 Bash 'git -C nosuch checkout -b feat && git commit -m x' "$m"
 check 2 Bash 'git clone https://example.org/y.git y && git -C y switch -c feat && git commit -m x' "$m"
 # The same repository spelled another way is the same repository
 check 2 Bash "git -C ./ checkout main && git merge feature" "$f"
-check 2 Bash "git -C ${fm^^} checkout main && git -C $fm merge feature" "$m"
+# (on Linux another case is another folder)
+[[ $OSTYPE == linux* ]] || check 2 Bash "git -C ${fm^^} checkout main && git -C $fm merge feature" "$m"
+# Capitals in the path: a repository is found under its real spelling
+mkdir -p "$tmp/GitHub/App/.git/refs/heads" "$tmp/GitHub/Feat/.git"
+printf 'ref: refs/heads/main\n' > "$tmp/GitHub/App/.git/HEAD"
+: > "$tmp/GitHub/App/.git/refs/heads/main"
+printf 'ref: refs/heads/feat\n' > "$tmp/GitHub/Feat/.git/HEAD"
+check 2 Bash 'git commit -m x' "$(cygpath -w "$tmp/GitHub/App")"
+check 2 Bash "git -C $(cygpath -m "$tmp/GitHub/App") commit -m x" "$f"
+check 0 Bash 'git commit -m x' "$(cygpath -w "$tmp/GitHub/Feat")"
+if [[ $OSTYPE == linux* ]]; then
+    # Two folders whose names differ in case only are two repositories
+    cp -r "$tmp/GitHub/App" "$tmp/GitHub/feat"
+    check 2 Bash 'git commit -m x' "$tmp/GitHub/feat"
+    check 0 Bash 'git commit -m x' "$tmp/GitHub/Feat"
+    check 0 Bash "git -C $tmp/GitHub/feat switch main && git -C $tmp/GitHub/Feat commit -m x" "$f"
+fi
 # Born once anything was committed: a ref log is enough
 mkdir -p "$tmp/logged/.git/logs"
 printf 'ref: refs/heads/main\n' > "$tmp/logged/.git/HEAD"
