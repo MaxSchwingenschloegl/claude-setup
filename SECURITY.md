@@ -2,7 +2,7 @@
 
 Please report security problems privately, not as a public issue: under **Security > Report a
 vulnerability** in this repository. That includes a way around the secret guard
-(`hooks/block-secrets.sh`) that Claude could plausibly hit by accident, anything in `install.ps1`
+(`hooks/block-secrets.sh`) that Claude could plausibly hit by accident, anything in `install.ps1` or `install.sh`
 that could run, overwrite or expose something it should not, and a secret that slipped into the
 repository.
 

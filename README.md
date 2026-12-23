@@ -4,7 +4,7 @@ Claude Code on Windows with one or more accounts on one shared configuration. Ea
 only its own login; rules, settings, plugins, history and memory are shared. A fresh machine is
 set up with two clones and one script.
 
-**What lives here:** the tools: the installer (`install.ps1`), the PowerShell functions that
+**What lives here:** the tools: the installer (`install.ps1`, a small one for Linux in `install.sh`), the PowerShell functions that
 switch accounts (`shell/`, `scripts/`), a plugin scan (`scripts/vet-plugins.ps1`), a check of
 the machine (`scripts/check-setup.ps1`) with a cleanup of stale plugin records
 (`scripts/prune-plugin-installs.ps1`), guards
@@ -51,7 +51,7 @@ this repo
 
 ## Requirements
 
-- Windows 10 or 11, PowerShell 5.1 or 7
+- Windows 10 or 11, PowerShell 5.1 or 7 (for Linux see *Linux and WSL*)
 - [Git for Windows](https://git-scm.com/download/win). Its Git Bash runs the hooks and the status
   line.
 - [Claude Code](https://code.claude.com/docs/en/setup), signed in or not
@@ -133,6 +133,28 @@ Run the dry run first and read it. The installer takes over what you had:
 - a plain `settings.json` or `CLAUDE.md` is taken into your configuration only when it is a newer,
   changed copy of it. Your own old one is kept as `settings.json.backup-<time>` in `~/.claude`;
   copy what you want from it (permissions, model, theme) into your configuration's file.
+
+### Linux and WSL
+
+Inside WSL, Claude Code is an installation of its own: it does not see `~/.claude` of Windows, so
+without this step it runs there without your rules and without the guards. `install.sh` links one
+account, `~/.claude` itself, to the same two repositories, cloned inside Linux:
+
+```bash
+bash install.sh --config ~/GitHub/claude-config --check   # what is not right yet
+bash install.sh --config ~/GitHub/claude-config
+```
+
+It looks at everything first. A file that differs from the configuration is named and left alone,
+and nothing is linked until you have moved it away; a link that points elsewhere is replaced and
+its old target said. It also sets `core.hooksPath` in both repositories, so that every commit is
+scanned for secrets; that needs [gitleaks](https://github.com/gitleaks/gitleaks/releases) on the
+`PATH`. Run it yourself rather than letting an agent do it: which git hooks run is your decision.
+Several accounts, the PowerShell functions, `-Template`, the plugin scan, `check-setup.ps1` and the
+uninstall exist on Windows only; on Linux copy a folder from `templates/` yourself and remove the
+links by hand. Install plugins from the shell before the first session and compare them with the
+folders scanned on Windows. The hooks run on Linux; under WSL the search guard also covers the
+Windows profiles and synced folders below `/mnt`. Tests, on Linux: `bash scripts/install.test.sh`.
 
 ### Things to know
 
@@ -383,7 +405,7 @@ newer Roslyn. `install.ps1` checks the plugin's start script, not the `csharp-ls
   command text, so a shell command that merely mentions such a file name (a commit message, a
   heredoc) is blocked too; write such text with the file tools. It is a guard against accidents,
   not against a determined attacker; its header lists what it does not cover. If its script
-  cannot be found (this repo moved without running `install.ps1` again), Claude Code shows a hook
+  cannot be found (this repo moved without running the installer again), Claude Code shows a hook
   error and the call goes through, so move the repo only together with a new install run. Tests:
   `bash hooks/block-secrets.test.sh`.
 - `hooks/block-profile-wide-search.sh` is a PreToolUse hook that blocks a recursive search (`find`,
@@ -393,7 +415,7 @@ newer Roslyn. `install.ps1` checks the plugin's start script, not the `csharp-ls
   can fill the disk, and a timed-out call leaves `find.exe` running after Git Bash has ended. The
   synced folders need no configuration: on Windows the hook reads the folders every client has
   registered with the Cloud Files API (OneDrive, SharePoint libraries, Dropbox, Google Drive,
-  iCloud), on macOS it guards `~/Library/CloudStorage`. For a client that registers nothing, list
+  iCloud), under WSL as well, on macOS it guards `~/Library/CloudStorage`. For a client that registers nothing, list
   a part of the folder's name in `PROFILE_SEARCH_GUARD_EXTRA` (`;`-separated) in your own
   `settings.json` `env`. It reads the command text and the registry and opens no file in the
   profile. Like the hooks below, it looks only at the program at command position, also behind
@@ -498,7 +520,7 @@ newer Roslyn. `install.ps1` checks the plugin's start script, not the `csharp-ls
   Git Bash). If the library is missing or broken, each of the five blocks every call it would
   check with a message
   saying so, rather than letting commands through unchecked; restore the folder (`git checkout`,
-  then `install.ps1`). Register
+  then the installer). Register
   each for the matcher `Bash|PowerShell` in your configuration's `settings.json`, like the two
   above. That matcher covers the Monitor tool too: Claude Code hands a Monitor call to every hook
   matched on `Bash` as a Bash call with the same command (measured with Claude Code 2.1.321), so
@@ -525,7 +547,7 @@ newer Roslyn. `install.ps1` checks the plugin's start script, not the `csharp-ls
 
 ## Updating
 
-`git pull` in this repo, then `.\install.ps1`. Your configuration is untouched by updates; compare
+`git pull` in this repo, then `.\install.ps1`, on Linux `install.sh` as above. Your configuration is untouched by updates; compare
 it with `templates/` now and then for new defaults you may want.
 
 ### Checking a machine
@@ -581,4 +603,4 @@ pre-commit hook scans every commit in this repo, your configuration and your own
 repository with git hooks of its own, such as husky, keeps them and gets a warning instead);
 without gitleaks it only warns. It does not run for `--no-verify`, merges, rebases and
 cherry-picks, and it is found through an absolute path, so after moving this repo run
-`install.ps1` again. A finding you have reviewed and judged harmless goes into `.gitleaksignore`.
+`install.ps1` (on Linux `install.sh`) again. A finding you have reviewed and judged harmless goes into `.gitleaksignore`.
